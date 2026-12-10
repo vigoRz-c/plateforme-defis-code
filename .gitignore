@@ -29,3 +29,6 @@ Thumbs.db
 
 # Documents du cours
 *.pdf
+
+# Outils locaux
+.claude/
