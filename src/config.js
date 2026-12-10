@@ -20,6 +20,8 @@ const config = {
     memoryMb: Number(process.env.RUNNER_MEMORY_MB || 64),
     concurrency: Number(process.env.RUNNER_CONCURRENCY || 2),
     cacheSize: Number(process.env.RUNNER_CACHE_SIZE || 500),
+    remoteUrl: process.env.RUNNER_URL || null,
+    remoteToken: process.env.RUNNER_TOKEN || null,
   },
   rateLimit: {
     windowMs: 15 * 60 * 1000,

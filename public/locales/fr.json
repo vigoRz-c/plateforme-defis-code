@@ -115,5 +115,6 @@
   "error.app_locked": "La plateforme est en maintenance.",
   "error.not_found": "Page introuvable.",
   "error.only_single_select": "Seule une requête SELECT est autorisée.",
-  "error.limit_exceeded": "Limite de temps ou de mémoire dépassée."
+  "error.limit_exceeded": "Limite de temps ou de mémoire dépassée.",
+  "error.runner_unavailable": "Le service de correction est momentanément indisponible. Réessayez."
 }

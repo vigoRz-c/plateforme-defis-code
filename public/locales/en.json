@@ -115,5 +115,6 @@
   "error.app_locked": "The platform is under maintenance.",
   "error.not_found": "Page not found.",
   "error.only_single_select": "Only a SELECT query is allowed.",
-  "error.limit_exceeded": "Time or memory limit exceeded."
+  "error.limit_exceeded": "Time or memory limit exceeded.",
+  "error.runner_unavailable": "The grading service is temporarily unavailable. Please try again."
 }
