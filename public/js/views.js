@@ -170,7 +170,7 @@ function challengeInput(c) {
         <label class="form-check-label" for="opt-${i}">${opt}</label></div>`))}</fieldset>`);
   }
   return raw(html`<label class="form-label" for="answer">${c.kind === 'sql' ? 'SQL' : 'JavaScript'}</label>
-    <textarea class="form-control code-editor" id="answer" name="answer" spellcheck="false" autocapitalize="off">${c.starter_code}</textarea>`);
+    <textarea class="form-control code-editor" id="answer" name="answer" rows="12" spellcheck="false" autocapitalize="off">${c.starter_code}</textarea>`);
 }
 
 function resultsTable(results) {
@@ -284,7 +284,7 @@ export async function challenge(ctx, params, id) {
         ${r.logs?.length ? raw(html`<pre class="code">${r.logs.join('\n')}</pre>`) : ''}`;
       if (r.success) {
         clearInterval(timer);
-        for (const b of r.rewards.badges) toast(t('ch.newBadge', { n: b }));
+        for (const b of r.rewards.badges) toast(t('ch.newBadge', { n: name(b) }));
         if (r.rewards.certificate) toast(t('ch.newCertificate', { n: r.rewards.certificate }));
       }
       renderHistory(c.id);

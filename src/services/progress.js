@@ -18,12 +18,12 @@ function nextStreak(lastActive, current, now = today()) {
 }
 
 async function award(db, userId, code) {
-  const { rows: [badge] } = await db.query('SELECT id FROM badges WHERE code = $1', [code]);
+  const { rows: [badge] } = await db.query('SELECT id, code, name_fr, name_en FROM badges WHERE code = $1', [code]);
   if (!badge) return null;
   const { rows: owned } = await db.query('SELECT 1 FROM user_badges WHERE user_id = $1 AND badge_id = $2', [userId, badge.id]);
   if (owned.length) return null;
   await db.query('INSERT INTO user_badges (user_id, badge_id) VALUES ($1, $2)', [userId, badge.id]);
-  return code;
+  return { code: badge.code, name_fr: badge.name_fr, name_en: badge.name_en };
 }
 
 async function themeCompletion(db, userId, themeId) {
