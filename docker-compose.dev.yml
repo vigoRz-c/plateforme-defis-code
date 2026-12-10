@@ -4,6 +4,9 @@ services:
     command: ["sh", "-c", "node src/db/seed.js && node --watch src/server.js"]
     environment:
       NODE_ENV: development
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      APP_URL: http://localhost:8080
     read_only: false
     volumes:
       - ./src:/app/src
@@ -11,4 +14,9 @@ services:
   db:
     ports:
       - "5432:5432"
+    networks: [backend, frontend]
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"
     networks: [backend, frontend]
