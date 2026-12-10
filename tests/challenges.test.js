@@ -26,6 +26,16 @@ test('défis, points et progression', async (t) => {
     assert.ok(sub.challenges.length > 0);
   });
 
+  await t.test("les défis s'affichent en anglais quand on le demande", async () => {
+    const en = (await request(app).get(`/api/challenges/${somme}`).set('X-Lang', 'en')).body;
+    assert.equal(en.title, 'Sum of two numbers');
+    assert.match(en.statement, /^Write a function somme/);
+    const fr = (await request(app).get(`/api/challenges/${somme}`)).body;
+    assert.equal(fr.title, 'Somme de deux nombres');
+    const { rows: [{ n }] } = await db.query('SELECT COUNT(*) AS n FROM challenges WHERE title_en IS NULL');
+    assert.equal(Number(n), 0);
+  });
+
   await t.test('la correction et les tests cachés ne sont jamais envoyés au client', async () => {
     const c = (await request(app).get(`/api/challenges/${somme}`)).body;
     assert.equal(c.spec.tests.length, 2);

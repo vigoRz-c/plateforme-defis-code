@@ -4,6 +4,7 @@ const { userPoints, leaderboard } = require('../services/points');
 const { userLevel, levelColor } = require('../services/scoring');
 const { themeCompletion } = require('../services/progress');
 const { audit } = require('../services/audit');
+const { lang, localize } = require('./learn');
 
 module.exports = function meRoutes({ db }) {
   const r = express.Router();
@@ -27,7 +28,7 @@ module.exports = function meRoutes({ db }) {
        WHERE c.user_id = $1 ORDER BY c.issued_at`, [userId],
     );
     const { rows: recent } = await db.query(
-      `SELECT a.id, a.success, a.score, a.created_at, c.id AS challenge_id, c.title, c.difficulty
+      `SELECT a.id, a.success, a.score, a.created_at, c.id AS challenge_id, c.title, c.title_en, c.difficulty
        FROM attempts a JOIN challenges c ON c.id = a.challenge_id
        WHERE a.user_id = $1 ORDER BY a.id DESC LIMIT 10`, [userId],
     );
@@ -37,15 +38,15 @@ module.exports = function meRoutes({ db }) {
        WHERE a.user_id = $1 LIMIT 10`, [userId],
     );
     const { rows: favorites } = await db.query(
-      `SELECT c.id, c.title, c.difficulty FROM favorites f JOIN challenges c ON c.id = f.challenge_id WHERE f.user_id = $1`, [userId],
+      `SELECT c.id, c.title, c.title_en, c.difficulty FROM favorites f JOIN challenges c ON c.id = f.challenge_id WHERE f.user_id = $1`, [userId],
     );
     const board = await leaderboard(db, 1000);
     const rank = board.find((x) => x.id === userId)?.rank ?? null;
     res.json({
       user: { username: req.user.username, streak: req.user.streak },
       points, level: userLevel(points), rank, progress, badges, certificates,
-      recent: recent.map((a) => ({ ...a, color: levelColor(a.difficulty) })),
-      inProgress, favorites,
+      recent: recent.map((a) => ({ ...localize(a, lang(req)), color: levelColor(a.difficulty) })),
+      inProgress, favorites: favorites.map((c) => localize(c, lang(req))),
     });
   });
 

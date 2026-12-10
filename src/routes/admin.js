@@ -31,6 +31,9 @@ function challengeInput(body) {
     subtheme_id: v.id(body.subtheme_id),
     title: v.str(body.title, { min: 3, max: 200, field: 'title' }),
     statement: v.str(body.statement, { min: 3, max: 10000, field: 'statement' }),
+    title_en: body.title_en ? v.str(body.title_en, { max: 200, field: 'title_en' }) : null,
+    statement_en: body.statement_en ? v.str(body.statement_en, { max: 10000, field: 'statement_en' }) : null,
+    hint_en: body.hint_en ? v.str(body.hint_en, { max: 2000, field: 'hint_en' }) : null,
     kind,
     difficulty: v.oneOf(body.difficulty, DIFFICULTIES, 'difficulty'),
     is_boss: !!body.is_boss,
@@ -77,9 +80,9 @@ module.exports = function adminRoutes({ db, settings, runner, metrics }) {
   r.post('/challenges', async (req, res) => {
     const c = challengeInput(req.body);
     const { rows: [created] } = await db.query(
-      `INSERT INTO challenges (subtheme_id, title, statement, kind, difficulty, is_boss, time_limit_sec, hint, hint_penalty, starter_code, spec, published)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-      [c.subtheme_id, c.title, c.statement, c.kind, c.difficulty, c.is_boss, c.time_limit_sec, c.hint, c.hint_penalty, c.starter_code, JSON.stringify(c.spec), c.published],
+      `INSERT INTO challenges (subtheme_id, title, statement, kind, difficulty, is_boss, time_limit_sec, hint, hint_penalty, starter_code, spec, published, title_en, statement_en, hint_en)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+      [c.subtheme_id, c.title, c.statement, c.kind, c.difficulty, c.is_boss, c.time_limit_sec, c.hint, c.hint_penalty, c.starter_code, JSON.stringify(c.spec), c.published, c.title_en, c.statement_en, c.hint_en],
     );
     await audit(db, req, 'challenge_created', { id: created.id, title: c.title });
     res.status(201).json(created);
@@ -90,8 +93,9 @@ module.exports = function adminRoutes({ db, settings, runner, metrics }) {
     const c = challengeInput(req.body);
     await db.query(
       `UPDATE challenges SET subtheme_id = $2, title = $3, statement = $4, kind = $5, difficulty = $6, is_boss = $7,
-       time_limit_sec = $8, hint = $9, hint_penalty = $10, starter_code = $11, spec = $12, published = $13 WHERE id = $1`,
-      [id, c.subtheme_id, c.title, c.statement, c.kind, c.difficulty, c.is_boss, c.time_limit_sec, c.hint, c.hint_penalty, c.starter_code, JSON.stringify(c.spec), c.published],
+       time_limit_sec = $8, hint = $9, hint_penalty = $10, starter_code = $11, spec = $12, published = $13,
+       title_en = $14, statement_en = $15, hint_en = $16 WHERE id = $1`,
+      [id, c.subtheme_id, c.title, c.statement, c.kind, c.difficulty, c.is_boss, c.time_limit_sec, c.hint, c.hint_penalty, c.starter_code, JSON.stringify(c.spec), c.published, c.title_en, c.statement_en, c.hint_en],
     );
     await audit(db, req, 'challenge_updated', { id });
     res.json({ ok: true });

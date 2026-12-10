@@ -6,6 +6,17 @@ const { afterSuccess } = require('../services/progress');
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
+function lang(req) {
+  const asked = req.get('x-lang');
+  if (asked === 'fr' || asked === 'en') return asked;
+  return req.user?.locale === 'en' ? 'en' : 'fr';
+}
+
+function localize(c, l) {
+  if (l !== 'en') return c;
+  return { ...c, title: c.title_en || c.title, statement: c.statement_en || c.statement, hint: c.hint_en || c.hint };
+}
+
 function publicSpec(c) {
   if (c.kind === 'qcm') return { options: c.spec.options, multiple: c.spec.answers.length > 1 };
   if (c.kind === 'sql') return { setup: c.spec.setup };
@@ -69,7 +80,7 @@ module.exports = function learnRoutes({ db, runner }) {
     }
     res.json({
       ...sub,
-      challenges: challenges.map((c) => ({
+      challenges: challenges.map((x) => localize(x, lang(req))).map((c) => ({
         id: c.id, title: c.title, kind: c.kind, difficulty: c.difficulty, color: levelColor(c.difficulty),
         is_boss: c.is_boss, time_limit_sec: c.time_limit_sec, solved: solved.has(c.id),
       })),
@@ -89,13 +100,13 @@ module.exports = function learnRoutes({ db, runner }) {
 
   r.get('/revision', requireAuth, async (req, res) => {
     const { rows } = await db.query(
-      `SELECT c.id, c.title, c.kind, c.difficulty, MAX(a.created_at) AS last_success
+      `SELECT c.id, c.title, c.title_en, c.kind, c.difficulty, MAX(a.created_at) AS last_success
        FROM attempts a JOIN challenges c ON c.id = a.challenge_id
        WHERE a.user_id = $1 AND a.success = true AND c.published = true
-       GROUP BY c.id, c.title, c.kind, c.difficulty
+       GROUP BY c.id, c.title, c.title_en, c.kind, c.difficulty
        ORDER BY last_success ASC LIMIT 5`, [req.user.id],
     );
-    res.json(rows.map((c) => ({ ...c, color: levelColor(c.difficulty) })));
+    res.json(rows.map((c) => ({ ...localize(c, lang(req)), color: levelColor(c.difficulty) })));
   });
 
   r.get('/search', async (req, res) => {
@@ -106,19 +117,21 @@ module.exports = function learnRoutes({ db, runner }) {
       'SELECT id, name_fr, name_en FROM subthemes WHERE LOWER(name_fr) LIKE $1 OR LOWER(name_en) LIKE $1 OR LOWER(lesson_fr) LIKE $1 LIMIT 10', [like],
     );
     const { rows: challenges } = await db.query(
-      'SELECT id, title, difficulty FROM challenges WHERE published = true AND (LOWER(title) LIKE $1 OR LOWER(statement) LIKE $1) LIMIT 10', [like],
+      `SELECT id, title, title_en, difficulty FROM challenges WHERE published = true
+       AND (LOWER(title) LIKE $1 OR LOWER(statement) LIKE $1 OR LOWER(COALESCE(title_en, '')) LIKE $1 OR LOWER(COALESCE(statement_en, '')) LIKE $1) LIMIT 10`, [like],
     );
-    res.json({ subthemes, challenges });
+    res.json({ subthemes, challenges: challenges.map((c) => localize(c, lang(req))) });
   });
 
   r.get('/challenges/:id', async (req, res) => {
     const c = await getChallenge(req.params.id);
+    const l = lang(req);
     let favorite = false;
     if (req.user) {
       const { rows } = await db.query('SELECT 1 FROM favorites WHERE user_id = $1 AND challenge_id = $2', [req.user.id, c.id]);
       favorite = rows.length > 0;
     }
-    res.json(publicChallenge(c, { favorite }));
+    res.json(publicChallenge(localize(c, l), { favorite }));
   });
 
   r.post('/challenges/:id/start', requireAuth, async (req, res) => {
@@ -142,7 +155,7 @@ module.exports = function learnRoutes({ db, runner }) {
     const session = await currentSession(req.user.id, c.id);
     if (!session) throw new v.HttpError(409, 'not_started');
     await db.query('UPDATE challenge_sessions SET used_hint = true WHERE id = $1', [session.id]);
-    res.json({ hint: c.hint, penalty: c.hint_penalty });
+    res.json({ hint: localize(c, lang(req)).hint, penalty: c.hint_penalty });
   });
 
   r.post('/challenges/:id/submit', requireAuth, async (req, res) => {
@@ -208,3 +221,5 @@ module.exports = function learnRoutes({ db, runner }) {
 };
 
 module.exports.publicChallenge = publicChallenge;
+module.exports.lang = lang;
+module.exports.localize = localize;
