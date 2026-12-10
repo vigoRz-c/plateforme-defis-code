@@ -21,6 +21,8 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    environment:
+      RUNNER_URL: http://runner:4000
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +35,33 @@ services:
         limits:
           cpus: "1.0"
           memory: 512M
-    networks: [backend, frontend]
+    networks: [backend, frontend, sandbox]
+
+  runner:
+    build: .
+    restart: unless-stopped
+    command: ["node", "src/runner-server.js"]
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN}
+      RUNNER_TIMEOUT_MS: ${RUNNER_TIMEOUT_MS:-2000}
+      RUNNER_MEMORY_MB: ${RUNNER_MEMORY_MB:-64}
+      RUNNER_CONCURRENCY: ${RUNNER_CONCURRENCY:-2}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+          pids: 64
+    networks: [sandbox]
 
   proxy:
     image: nginx:1.27-alpine
@@ -69,5 +97,7 @@ volumes:
 
 networks:
   backend:
+    internal: true
+  sandbox:
     internal: true
   frontend:
