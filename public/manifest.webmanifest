@@ -1,0 +1,13 @@
+{
+  "name": "CodeDéfis",
+  "short_name": "CodeDéfis",
+  "description": "Apprendre en relevant des défis de code",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0d6efd",
+  "lang": "fr",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
