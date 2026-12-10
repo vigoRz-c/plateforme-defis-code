@@ -13,7 +13,11 @@ async function main() {
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@demo.local';
   const adminPassword = process.env.ADMIN_PASSWORD || 'admindemo123';
   await seed(db, { adminEmail, adminPassword });
-  createApp({ db }).listen(config.port, () => {
+  const app = createApp({ db });
+  if (process.env.A11Y_AUDIT === '1') {
+    app.get('/__axe.js', (req, res) => res.sendFile(require.resolve('axe-core/axe.min.js')));
+  }
+  app.listen(config.port, () => {
     console.log(`Démo en mémoire sur http://localhost:${config.port} (données perdues à l'arrêt)`);
     console.log(`Compte admin de démo : ${adminEmail}`);
   });
