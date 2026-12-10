@@ -30,6 +30,26 @@ test('administration', async (t) => {
     assert.equal(r.success, true);
   });
 
+  await t.test("l'admin modifie un défi, avec sa version anglaise", async () => {
+    const res = await admin.put(`/api/admin/challenges/${createdId}`).send({ ...newChallenge, title: 'Carré parfait', title_en: 'Perfect square', difficulty: 'medium' });
+    assert.equal(res.status, 200);
+    assert.equal((await user.get(`/api/challenges/${createdId}`)).body.difficulty, 'medium');
+    assert.equal((await user.get(`/api/challenges/${createdId}`).set('X-Lang', 'en')).body.title, 'Perfect square');
+  });
+
+  await t.test("l'admin gère thèmes et sous-thèmes", async () => {
+    const theme = (await admin.post('/api/admin/themes').send({ slug: 'securite', name_fr: 'Sécurité', name_en: 'Security', position: 9 })).body;
+    await admin.put(`/api/admin/themes/${theme.id}`).send({ slug: 'securite', name_fr: 'Cybersécurité', name_en: 'Cybersecurity', position: 9 });
+    const sub = (await admin.post('/api/admin/subthemes').send({ theme_id: theme.id, slug: 'xss', name_fr: 'XSS', name_en: 'XSS', lesson_fr: 'Échapper les sorties.' })).body;
+    await admin.put(`/api/admin/subthemes/${sub.id}`).send({ theme_id: theme.id, slug: 'xss', name_fr: 'Faille XSS', name_en: 'XSS flaw', lesson_fr: 'Toujours échapper.' });
+    const lesson = (await user.get(`/api/subthemes/${sub.id}`)).body;
+    assert.equal(lesson.name_fr, 'Faille XSS');
+    assert.equal(lesson.theme_name_fr, 'Cybersécurité');
+    assert.equal((await user.put(`/api/admin/themes/${theme.id}`).send({})).status, 403);
+    await admin.delete(`/api/admin/themes/${theme.id}`);
+    assert.equal((await user.get(`/api/subthemes/${sub.id}`)).status, 404);
+  });
+
   await t.test('une correction invalide est refusée', async () => {
     const bad = { ...newChallenge, spec: { tests: [{ fn: 'process.exit', args: [] }] } };
     assert.equal((await admin.post('/api/admin/challenges').send(bad)).body.error, 'invalid_spec');
@@ -88,7 +108,7 @@ test('administration', async (t) => {
   await t.test('les actions importantes sont journalisées', async () => {
     await admin.delete(`/api/admin/challenges/${createdId}`);
     const actions = (await admin.get('/api/admin/audit')).body.map((l) => l.action);
-    for (const a of ['challenge_created', 'challenge_deleted', 'app_locked', 'app_unlocked', 'translation_updated', 'login']) {
+    for (const a of ['challenge_created', 'challenge_updated', 'theme_created', 'theme_deleted', 'subtheme_updated', 'challenge_deleted', 'app_locked', 'app_unlocked', 'translation_updated', 'login']) {
       assert.ok(actions.includes(a), a);
     }
   });

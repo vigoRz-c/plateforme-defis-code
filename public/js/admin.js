@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { html, raw, esc, mount, toast, errorText, date } from './ui.js';
 
 const TABS = [
-  ['monitoring', 'Monitoring'], ['users', 'Utilisateurs'], ['challenges', 'Défis'], ['stats', 'Statistiques'],
+  ['monitoring', 'Monitoring'], ['users', 'Utilisateurs'], ['themes', 'Thèmes'], ['challenges', 'Défis'], ['stats', 'Statistiques'],
   ['reports', 'Signalements'], ['certificates', 'Certificats'], ['audit', 'Journal'], ['translations', 'Langues'],
 ];
 
@@ -61,52 +61,173 @@ async function users(zone, ctx) {
   }));
 }
 
-async function challenges(zone) {
-  const [list, themes] = await Promise.all([api('/admin/challenges'), api('/themes')]);
-  const subOptions = themes.flatMap((th) => th.subthemes.map((s) => `<option value="${s.id}">${esc(th.name_fr)} › ${esc(s.name_fr)}</option>`)).join('');
-  zone.innerHTML = html`
-    <h2 class="h5">Créer un défi</h2>
+function challengeForm(subOptions) {
+  return raw(html`
     <form id="challenge-form" class="row g-2 mb-4">
+      <input type="hidden" name="id">
       <div class="col-md-6"><label class="form-label" for="c-sub">Sous-thème</label><select class="form-select" id="c-sub" name="subtheme_id">${raw(subOptions)}</select></div>
-      <div class="col-md-6"><label class="form-label" for="c-title">Titre</label><input class="form-control" id="c-title" name="title" required></div>
-      <div class="col-12"><label class="form-label" for="c-statement">Énoncé</label><textarea class="form-control" id="c-statement" name="statement" required></textarea></div>
+      <div class="col-md-3"><label class="form-label" for="c-title">Titre (FR)</label><input class="form-control" id="c-title" name="title" required></div>
+      <div class="col-md-3"><label class="form-label" for="c-title-en">Titre (EN)</label><input class="form-control" id="c-title-en" name="title_en"></div>
+      <div class="col-md-6"><label class="form-label" for="c-statement">Énoncé (FR)</label><textarea class="form-control" id="c-statement" name="statement" required></textarea></div>
+      <div class="col-md-6"><label class="form-label" for="c-statement-en">Énoncé (EN)</label><textarea class="form-control" id="c-statement-en" name="statement_en"></textarea></div>
       <div class="col-md-3"><label class="form-label" for="c-kind">Type</label><select class="form-select" id="c-kind" name="kind"><option value="code">Code JS</option><option value="qcm">QCM</option><option value="sql">SQL</option></select></div>
       <div class="col-md-3"><label class="form-label" for="c-diff">Difficulté</label><select class="form-select" id="c-diff" name="difficulty"><option value="easy">Facile</option><option value="medium">Moyen</option><option value="hard">Difficile</option></select></div>
-      <div class="col-md-3"><label class="form-label" for="c-time">Limite (s)</label><input class="form-control" type="number" id="c-time" name="time_limit_sec" min="10"></div>
-      <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="c-boss" name="is_boss"><label class="form-check-label" for="c-boss">Boss</label></div></div>
-      <div class="col-md-8"><label class="form-label" for="c-hint">Indice</label><input class="form-control" id="c-hint" name="hint"></div>
-      <div class="col-md-4"><label class="form-label" for="c-penalty">Pénalité indice (%)</label><input class="form-control" type="number" id="c-penalty" name="hint_penalty" value="30" min="0" max="100"></div>
-      <div class="col-12"><label class="form-label" for="c-starter">Code de départ</label><textarea class="form-control code-editor" id="c-starter" name="starter_code"></textarea></div>
-      <div class="col-12"><label class="form-label" for="c-spec">Correction (JSON)</label><textarea class="form-control code-editor" id="c-spec" name="spec">${JSON.stringify(SPEC_EXAMPLES.code, null, 2)}</textarea></div>
-      <div class="col-12"><button class="btn btn-primary" type="submit">Créer</button></div>
-    </form>
+      <div class="col-md-2"><label class="form-label" for="c-time">Limite (s)</label><input class="form-control" type="number" id="c-time" name="time_limit_sec" min="10"></div>
+      <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="c-boss" name="is_boss"><label class="form-check-label" for="c-boss">Boss</label></div></div>
+      <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="c-pub" name="published" checked><label class="form-check-label" for="c-pub">Publié</label></div></div>
+      <div class="col-md-5"><label class="form-label" for="c-hint">Indice (FR)</label><input class="form-control" id="c-hint" name="hint"></div>
+      <div class="col-md-5"><label class="form-label" for="c-hint-en">Indice (EN)</label><input class="form-control" id="c-hint-en" name="hint_en"></div>
+      <div class="col-md-2"><label class="form-label" for="c-penalty">Pénalité (%)</label><input class="form-control" type="number" id="c-penalty" name="hint_penalty" value="30" min="0" max="100"></div>
+      <div class="col-12"><label class="form-label" for="c-starter">Code de départ</label><textarea class="form-control code-editor" id="c-starter" name="starter_code" rows="4"></textarea></div>
+      <div class="col-12"><label class="form-label" for="c-spec">Correction (JSON)</label><textarea class="form-control code-editor" id="c-spec" name="spec" rows="6">${JSON.stringify(SPEC_EXAMPLES.code, null, 2)}</textarea></div>
+      <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit" id="c-submit">Créer</button>
+        <button class="btn btn-outline-secondary d-none" type="button" id="c-cancel">Annuler la modification</button></div>
+    </form>`);
+}
+
+function fillChallengeForm(form, c) {
+  form.id.value = c.id;
+  for (const key of ['subtheme_id', 'title', 'title_en', 'statement', 'statement_en', 'kind', 'difficulty', 'time_limit_sec', 'hint', 'hint_en', 'hint_penalty', 'starter_code']) {
+    form[key].value = c[key] ?? '';
+  }
+  form.is_boss.checked = !!c.is_boss;
+  form.published.checked = c.published !== false;
+  form.spec.value = JSON.stringify(c.spec, null, 2);
+  form.querySelector('#c-submit').textContent = `Enregistrer le défi n° ${c.id}`;
+  form.querySelector('#c-cancel').classList.remove('d-none');
+  form.scrollIntoView({ behavior: 'smooth' });
+  form.title.focus();
+}
+
+async function challenges(zone) {
+  const [list, themes] = await Promise.all([api('/admin/challenges'), api('/admin/themes')]);
+  const subOptions = themes.flatMap((th) => th.subthemes.map((s) => `<option value="${s.id}">${esc(th.name_fr)} › ${esc(s.name_fr)}</option>`)).join('');
+  zone.innerHTML = html`
+    <h2 class="h5">Créer ou modifier un défi</h2>
+    ${challengeForm(subOptions)}
     <h2 class="h5">Défis existants</h2>
-    ${table(['#', 'Titre', 'Type', 'Difficulté', 'Boss', 'Publié', ''], list.map((c) => [
-      c.id, c.title, c.kind, c.difficulty, c.is_boss ? 'oui' : '', c.published ? 'oui' : 'non',
-      raw(html`<button class="btn btn-sm btn-outline-danger" data-del="${c.id}">Supprimer</button>`),
+    ${table(['#', 'Titre', 'Type', 'Difficulté', 'Boss', 'Publié', 'EN', ''], list.map((c) => [
+      c.id, c.title, c.kind, c.difficulty, c.is_boss ? 'oui' : '', c.published ? 'oui' : 'non', c.title_en ? '✓' : '—',
+      raw(html`<div class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" data-edit="${c.id}">Modifier</button>
+        <button class="btn btn-sm btn-outline-danger" data-del="${c.id}">Supprimer</button></div>`),
     ]))}`;
   const form = zone.querySelector('#challenge-form');
-  form.kind.addEventListener('change', () => { form.spec.value = JSON.stringify(SPEC_EXAMPLES[form.kind.value], null, 2); });
+  form.kind.addEventListener('change', () => { if (!form.id.value) form.spec.value = JSON.stringify(SPEC_EXAMPLES[form.kind.value], null, 2); });
+  zone.querySelector('#c-cancel').addEventListener('click', () => challenges(zone));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     let spec;
     try { spec = JSON.parse(form.spec.value); } catch { toast('JSON de correction invalide', 'danger'); return; }
     const body = {
       subtheme_id: Number(form.subtheme_id.value), title: form.title.value, statement: form.statement.value,
-      kind: form.kind.value, difficulty: form.difficulty.value, is_boss: form.is_boss.checked,
+      title_en: form.title_en.value || null, statement_en: form.statement_en.value || null, hint_en: form.hint_en.value || null,
+      kind: form.kind.value, difficulty: form.difficulty.value, is_boss: form.is_boss.checked, published: form.published.checked,
       time_limit_sec: form.time_limit_sec.value ? Number(form.time_limit_sec.value) : null,
       hint: form.hint.value || null, hint_penalty: Number(form.hint_penalty.value), starter_code: form.starter_code.value, spec,
     };
     try {
-      await api('/admin/challenges', { method: 'POST', body });
-      toast('Défi créé');
+      if (form.id.value) await api(`/admin/challenges/${form.id.value}`, { method: 'PUT', body });
+      else await api('/admin/challenges', { method: 'POST', body });
+      toast(form.id.value ? 'Défi modifié' : 'Défi créé');
       challenges(zone);
     } catch (err) { toast(errorText(err), 'danger'); }
   });
+  zone.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+    fillChallengeForm(form, list.find((c) => c.id === Number(b.dataset.edit)));
+  }));
   zone.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     if (!window.confirm('Supprimer ce défi et ses tentatives ?')) return;
     await api(`/admin/challenges/${b.dataset.del}`, { method: 'DELETE' });
     challenges(zone);
+  }));
+}
+
+async function themesTab(zone) {
+  const list = await api('/admin/themes');
+  const themeOptions = list.map((t) => `<option value="${t.id}">${esc(t.name_fr)}</option>`).join('');
+  zone.innerHTML = html`
+    <div class="row g-4">
+      <section class="col-lg-5">
+        <h2 class="h5" id="t-heading">Nouveau thème</h2>
+        <form id="theme-form" class="row g-2" aria-labelledby="t-heading">
+          <input type="hidden" name="id">
+          <div class="col-6"><label class="form-label" for="t-fr">Nom (FR)</label><input class="form-control" id="t-fr" name="name_fr" required></div>
+          <div class="col-6"><label class="form-label" for="t-en">Nom (EN)</label><input class="form-control" id="t-en" name="name_en" required></div>
+          <div class="col-8"><label class="form-label" for="t-slug">Identifiant</label><input class="form-control" id="t-slug" name="slug" pattern="[a-z0-9-]+" required></div>
+          <div class="col-4"><label class="form-label" for="t-pos">Ordre</label><input class="form-control" type="number" id="t-pos" name="position" value="0"></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Enregistrer le thème</button></div>
+        </form>
+        <h2 class="h5 mt-4" id="s-heading">Nouveau sous-thème</h2>
+        <form id="sub-form" class="row g-2" aria-labelledby="s-heading">
+          <input type="hidden" name="id">
+          <div class="col-12"><label class="form-label" for="s-theme">Thème</label><select class="form-select" id="s-theme" name="theme_id">${raw(themeOptions)}</select></div>
+          <div class="col-6"><label class="form-label" for="s-fr">Nom (FR)</label><input class="form-control" id="s-fr" name="name_fr" required></div>
+          <div class="col-6"><label class="form-label" for="s-en">Nom (EN)</label><input class="form-control" id="s-en" name="name_en" required></div>
+          <div class="col-8"><label class="form-label" for="s-slug">Identifiant</label><input class="form-control" id="s-slug" name="slug" pattern="[a-z0-9-]+" required></div>
+          <div class="col-4"><label class="form-label" for="s-pos">Ordre</label><input class="form-control" type="number" id="s-pos" name="position" value="0"></div>
+          <div class="col-12"><label class="form-label" for="s-lfr">Fiche de cours (FR)</label><textarea class="form-control" id="s-lfr" name="lesson_fr" rows="3"></textarea></div>
+          <div class="col-12"><label class="form-label" for="s-len">Fiche de cours (EN)</label><textarea class="form-control" id="s-len" name="lesson_en" rows="3"></textarea></div>
+          <div class="col-12"><label class="form-label" for="s-ex">Exemple de code</label><textarea class="form-control code-editor" id="s-ex" name="example_code" rows="4"></textarea></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Enregistrer le sous-thème</button></div>
+        </form>
+      </section>
+      <section class="col-lg-7">
+        <h2 class="h5">Thèmes existants</h2>
+        ${list.map((t) => raw(html`<div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center">
+          <strong>${t.name_fr} / ${t.name_en}</strong>
+          <span class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" data-edit-theme="${t.id}">Modifier</button>
+          <button class="btn btn-sm btn-outline-danger" data-del-theme="${t.id}">Supprimer</button></span></div>
+          <ul class="list-group list-group-flush">${t.subthemes.map((s) => raw(html`<li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>${s.name_fr} <small class="text-body-secondary">(${s.slug})</small></span>
+            <span class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" data-edit-sub="${s.id}">Modifier</button>
+            <button class="btn btn-sm btn-outline-danger" data-del-sub="${s.id}">Supprimer</button></span></li>`))}</ul></div>`))}
+      </section>
+    </div>`;
+  const themeForm = zone.querySelector('#theme-form');
+  const subForm = zone.querySelector('#sub-form');
+  const values = (form, keys) => Object.fromEntries(keys.map((k) => [k, form[k].value]));
+  themeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = values(themeForm, ['slug', 'name_fr', 'name_en', 'position']);
+    try {
+      if (themeForm.id.value) await api(`/admin/themes/${themeForm.id.value}`, { method: 'PUT', body });
+      else await api('/admin/themes', { method: 'POST', body });
+      toast('Thème enregistré');
+      themesTab(zone);
+    } catch (err) { toast(errorText(err), 'danger'); }
+  });
+  subForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = values(subForm, ['theme_id', 'slug', 'name_fr', 'name_en', 'position', 'lesson_fr', 'lesson_en', 'example_code']);
+    try {
+      if (subForm.id.value) await api(`/admin/subthemes/${subForm.id.value}`, { method: 'PUT', body });
+      else await api('/admin/subthemes', { method: 'POST', body });
+      toast('Sous-thème enregistré');
+      themesTab(zone);
+    } catch (err) { toast(errorText(err), 'danger'); }
+  });
+  const fill = (form, obj, heading, label) => {
+    for (const el of form.elements) if (el.name && obj[el.name] !== undefined) el.value = obj[el.name] ?? '';
+    zone.querySelector(heading).textContent = label;
+    form.scrollIntoView({ behavior: 'smooth' });
+    form.elements[1].focus();
+  };
+  zone.querySelectorAll('[data-edit-theme]').forEach((b) => b.addEventListener('click', () => {
+    fill(themeForm, list.find((t) => t.id === Number(b.dataset.editTheme)), '#t-heading', 'Modifier le thème');
+  }));
+  zone.querySelectorAll('[data-edit-sub]').forEach((b) => b.addEventListener('click', () => {
+    const sub = list.flatMap((t) => t.subthemes).find((s) => s.id === Number(b.dataset.editSub));
+    fill(subForm, sub, '#s-heading', 'Modifier le sous-thème');
+  }));
+  zone.querySelectorAll('[data-del-theme]').forEach((b) => b.addEventListener('click', async () => {
+    if (!window.confirm('Supprimer ce thème, ses sous-thèmes, ses défis et les tentatives associées ?')) return;
+    await api(`/admin/themes/${b.dataset.delTheme}`, { method: 'DELETE' });
+    themesTab(zone);
+  }));
+  zone.querySelectorAll('[data-del-sub]').forEach((b) => b.addEventListener('click', async () => {
+    if (!window.confirm('Supprimer ce sous-thème, ses défis et les tentatives associées ?')) return;
+    await api(`/admin/subthemes/${b.dataset.delSub}`, { method: 'DELETE' });
+    themesTab(zone);
   }));
 }
 
@@ -164,7 +285,7 @@ async function translations(zone) {
   render('fr');
 }
 
-const RENDER = { monitoring, users, challenges, stats, reports, certificates, audit, translations };
+const RENDER = { monitoring, users, themes: themesTab, challenges, stats, reports, certificates, audit, translations };
 
 export async function admin(ctx, params) {
   if (ctx.user?.role !== 'admin') { location.hash = '#/'; return; }
