@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests unitaires et d'intégration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  postgres:
+    name: Migrations et démarrage sur PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: defis
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d defis"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://app:ci-password@localhost:5432/defis
+      JWT_SECRET: ci-secret-not-used-in-production
+      ADMIN_EMAIL: admin@ci.test
+      ADMIN_PASSWORD: ci-admin-password1
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Migrations et contenus initiaux
+        run: node src/db/seed.js
+      - name: Démarrage et vérification de santé
+        run: |
+          node src/server.js &
+          for i in $(seq 1 20); do
+            curl -fs http://localhost:3000/api/health && exit 0
+            sleep 1
+          done
+          exit 1
+
+  docker:
+    name: Image Docker et Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validation des fichiers Compose
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q
+      - name: Construction de l'image
+        run: docker build -t defis-app:ci .
