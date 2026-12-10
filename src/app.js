@@ -41,6 +41,14 @@ function createApp({ db, runner = createRunner(config.runner), mailer = createMa
     }
   });
   app.get('/api/status', async (req, res) => res.json({ locked: await settings.isLocked() }));
+  app.get('/metrics', async (req, res) => {
+    const { rows: [counts] } = await db.query(
+      'SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM attempts) AS attempts',
+    );
+    res.type('text/plain; version=0.0.4').send(metrics.prometheus({
+      runner: runner.stats(), users: Number(counts.users), attempts: Number(counts.attempts), locked: await settings.isLocked(),
+    }));
+  });
 
   app.use('/api/auth', require('./routes/auth')({ db, mailer }));
   app.use('/api/i18n', require('./routes/i18n')({ db }));

@@ -105,6 +105,15 @@ test('administration', async (t) => {
     assert.ok(m.db.users >= 2);
   });
 
+  await t.test('les métriques Prometheus sont exposées', async () => {
+    const res = await request(app).get('/metrics');
+    assert.equal(res.status, 200);
+    assert.match(res.text, /^defis_http_requests_total\{status="200"\} \d+$/m);
+    assert.match(res.text, /^defis_http_request_duration_seconds_bucket\{le="\+Inf"\} \d+$/m);
+    assert.match(res.text, /^defis_users \d+$/m);
+    assert.match(res.text, /^defis_runner_executions_total \d+$/m);
+  });
+
   await t.test('les actions importantes sont journalisées', async () => {
     await admin.delete(`/api/admin/challenges/${createdId}`);
     const actions = (await admin.get('/api/admin/audit')).body.map((l) => l.action);
