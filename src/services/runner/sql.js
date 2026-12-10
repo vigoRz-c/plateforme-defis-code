@@ -10,19 +10,19 @@ function normalize(rows, ordered) {
 function runQuery(setup, query) {
   const db = newDb({ autoCreateForeignKeyIndices: true });
   db.public.none(setup);
-  return db.public.many(query);
+  const started = process.hrtime.bigint();
+  const rows = db.public.many(query);
+  return { rows, execMs: Number(process.hrtime.bigint() - started) / 1e6 };
 }
 
 function runSql({ code, spec }) {
-  const started = process.hrtime.bigint();
   if (!READ_ONLY.test(code) || code.replace(/;\s*$/, '').includes(';')) {
     return { ok: false, error: 'only_single_select', results: [] };
   }
   try {
-    const actual = runQuery(spec.setup, code);
-    const expected = runQuery(spec.setup, spec.expected_query);
+    const { rows: actual, execMs } = runQuery(spec.setup, code);
+    const { rows: expected } = runQuery(spec.setup, spec.expected_query);
     const passed = JSON.stringify(normalize(actual, spec.ordered)) === JSON.stringify(normalize(expected, spec.ordered));
-    const execMs = Number(process.hrtime.bigint() - started) / 1e6;
     return {
       ok: passed,
       execMs,
