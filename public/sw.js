@@ -3,7 +3,7 @@ const SHELL = `shell-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL_FILES = [
   '/', '/index.html', '/css/app.css', '/manifest.webmanifest', '/icons/icon.svg',
-  '/js/app.js', '/js/api.js', '/js/i18n.js', '/js/ui.js', '/js/views.js', '/js/admin.js',
+  '/js/app.js', '/js/api.js', '/js/i18n.js', '/js/ui.js', '/js/views.js', '/js/admin.js', '/js/legal.js',
   '/vendor/bootstrap/css/bootstrap.min.css', '/vendor/bootstrap/js/bootstrap.bundle.min.js',
   '/locales/fr.json', '/locales/en.json',
 ];
