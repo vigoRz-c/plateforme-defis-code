@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const config = require('../config');
 const { themes } = require('./seed-data');
+const { challengesEn } = require('./seed-translations');
 
 async function seed(db, { adminEmail, adminPassword } = {}) {
   const { rows } = await db.query('SELECT COUNT(*) AS n FROM themes');
@@ -25,6 +26,12 @@ async function seed(db, { adminEmail, adminPassword } = {}) {
         }
       }
     }
+  }
+  for (const [titleFr, en] of Object.entries(challengesEn)) {
+    await db.query(
+      'UPDATE challenges SET title_en = $2, statement_en = $3, hint_en = $4 WHERE title = $1 AND title_en IS NULL',
+      [titleFr, en.title, en.statement, en.hint ?? null],
+    );
   }
   if (adminEmail && adminPassword) {
     const { rows: existing } = await db.query('SELECT id FROM users WHERE email = $1', [adminEmail]);
