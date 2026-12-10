@@ -27,6 +27,9 @@ Ouvrir http://localhost:8080.
 | Production | `docker compose up -d --build` |
 | Développement (rechargement à chaud, base exposée) | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build` |
 | Tests | `docker compose -f docker-compose.test.yml run tests` ou `npm test` |
+| Supervision (Prometheus + Grafana) | `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d` puis http://localhost:3001 |
+
+En développement, les e-mails envoyés (mot de passe oublié) sont visibles dans Mailpit : http://localhost:8025.
 
 ## Fonctionnalités
 
@@ -38,9 +41,9 @@ Ouvrir http://localhost:8080.
 
 **Motivation** : dashboard (points, niveau, rang, série de jours, progression par thème, notions en cours), classement, badges, certificats vérifiables par code, partage de progression.
 
-**Administration** : utilisateurs et rôles, créateur de défis sans modifier le code, statistiques par défi (trop facile ou trop difficile), signalements, certificats délivrés, traductions modifiables, verrouillage de l'application, journal des actions, monitoring (mémoire, requêtes, file d'exécution, cache).
+**Administration** : utilisateurs et rôles, thèmes et sous-thèmes (création, modification, suppression), créateur et éditeur de défis sans modifier le code, statistiques par défi (trop facile ou trop difficile), signalements, certificats délivrés, traductions modifiables, verrouillage de l'application, journal des actions, monitoring (mémoire, requêtes, file d'exécution, cache).
 
-**Interface** : HTML, CSS, JavaScript et Bootstrap, responsive, mode sombre, français et anglais, PWA installable avec leçons consultables hors ligne, navigation au clavier, lien d'évitement, contrastes et `aria-live` pour les résultats.
+**Interface** : HTML, CSS, JavaScript et Bootstrap, responsive, mode sombre, français et anglais (interface, leçons et défis), PWA installable avec leçons consultables hors ligne. Accessibilité auditée avec axe-core : 0 violation WCAG AA sur 23 pages en clair et en sombre (voir [docs/ACCESSIBILITE.md](docs/ACCESSIBILITE.md)).
 
 ## Architecture
 
@@ -49,15 +52,17 @@ public/               Interface (application monopage, Bootstrap, service worker
 src/app.js            Application Express (sécurité, routes, fichiers statiques)
 src/routes/           API : auth, apprentissage, dashboard, admin, traductions
 src/services/runner/  Correction automatique isolée (JS, SQL, QCM), file d'attente et cache
+src/runner-server.js  Serveur du conteneur d'exécution isolé
 src/services/         Points, badges, certificats, journal, réglages, monitoring
 src/db/               Migrations SQL, contenus initiaux
-docker/               nginx, sauvegarde et restauration
+docker/               nginx, sauvegarde, restauration, Prometheus, Grafana
 tests/                Tests unitaires et d'intégration (node:test, supertest, pg-mem)
 ```
 
 ### Exécution du code des élèves
 
-- Chaque soumission JavaScript tourne dans un **processus enfant séparé**, sans variables d'environnement, avec une **limite mémoire** (`--max-old-space-size`), une **limite de temps** par test et la génération de code depuis des chaînes désactivée (`eval`, `Function`).
+- La correction est confiée à un **conteneur `runner` dédié** : il n'est relié qu'à l'application par un réseau interne, n'a **ni accès à la base de données ni à Internet**, tourne en lecture seule sans privilèges, avec 0,5 CPU, 256 Mo et 64 processus au maximum. L'application l'appelle avec un jeton secret (`RUNNER_TOKEN`).
+- Dans ce conteneur, chaque soumission JavaScript tourne dans un **processus enfant séparé**, sans variables d'environnement, avec une **limite mémoire** (`--max-old-space-size`), une **limite de temps** par test et la génération de code depuis des chaînes désactivée (`eval`, `Function`).
 - Le code s'exécute dans un contexte `vm` vide : pas de `require`, pas de `process`, pas d'accès au réseau ou aux fichiers.
 - Les requêtes SQL tournent sur une base **en mémoire créée pour chaque correction** (pg-mem). Seul un `SELECT` unique est accepté : la vraie base n'est jamais touchée.
 - Une **file d'attente** limite le nombre de corrections simultanées et un **cache LRU** évite de recalculer une même soumission.
@@ -74,7 +79,12 @@ tests/                Tests unitaires et d'intégration (node:test, supertest, p
 
 ### Scalabilité
 
-L'application est sans état (session dans le JWT) : on peut lancer plusieurs instances derrière nginx avec `docker compose up -d --scale app=3`. La base reste unique ; le cache de correction est propre à chaque instance.
+L'application est sans état (session dans le JWT) : `docker compose up -d --scale app=3` lance trois instances. nginx les redécouvre toutes les 10 s et répartit la charge (testé : 33 / 31 / 31 requêtes sur 95). Une session ouverte reste valable sur toutes les instances, et le verrouillage de l'appli s'applique partout en moins d'une seconde. La limitation de débit globale est faite par nginx ; celle de l'application et le cache de correction sont propres à chaque instance.
+
+### Supervision
+
+- `/metrics` expose les métriques au format Prometheus (requêtes, temps de réponse, mémoire, file de correction, cache). Cette adresse n'est pas accessible depuis l'extérieur.
+- `docker-compose.monitoring.yml` ajoute Prometheus (découverte automatique de chaque instance, 4 alertes : instance arrêtée, erreurs 5xx, file saturée, mémoire) et Grafana avec un tableau de bord prêt à l'emploi.
 
 ### Sauvegardes
 
@@ -90,7 +100,9 @@ docker compose exec backup /restore.sh /backups/defis-AAAAMMJJ-HHMMSS.sql.gz
 npm test
 ```
 
-61 tests : calcul des points, séries et certificats ; isolation de l'exécution (boucle infinie, mémoire, accès à `process`, SQL en écriture) ; authentification, hachage, récupération de mot de passe, injection, limitation de débit, en-têtes ; défis, correction, classement, badges, certificats, RGPD ; administration, verrouillage, traductions, monitoring, journal.
+74 tests : calcul des points, séries et certificats ; isolation de l'exécution (boucle infinie, mémoire, accès à `process`, SQL en écriture) ; authentification, hachage, récupération de mot de passe, injection, limitation de débit, en-têtes ; défis, correction, classement, badges, certificats, RGPD ; administration, thèmes, verrouillage, traductions, monitoring, métriques, journal ; envoi d'e-mails ; conteneur runner (jeton, panne).
+
+La CI GitHub Actions lance ces tests à chaque push, vérifie les migrations sur un vrai PostgreSQL et construit l'image Docker. Voir aussi [MAINTENANCE.md](MAINTENANCE.md).
 
 ## Équipe
 
