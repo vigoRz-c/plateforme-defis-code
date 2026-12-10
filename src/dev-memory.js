@@ -1,3 +1,4 @@
+process.env.NODE_ENV = process.env.NODE_ENV || 'development';
 const { newDb } = require('pg-mem');
 const config = require('./config');
 const { migrate } = require('./db/migrate');
