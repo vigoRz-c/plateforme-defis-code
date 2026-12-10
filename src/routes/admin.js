@@ -108,26 +108,85 @@ module.exports = function adminRoutes({ db, settings, runner, metrics }) {
     res.status(204).end();
   });
 
+  function themeInput(body) {
+    return {
+      slug: v.str(body.slug, { min: 2, max: 50, field: 'slug' }),
+      name_fr: v.str(body.name_fr, { min: 2, max: 100, field: 'name' }),
+      name_en: v.str(body.name_en, { min: 2, max: 100, field: 'name' }),
+      position: Number(body.position) | 0,
+    };
+  }
+
+  function subthemeInput(body) {
+    return {
+      ...themeInput(body),
+      theme_id: v.id(body.theme_id),
+      lesson_fr: v.str(String(body.lesson_fr ?? ''), { max: 20000, field: 'lesson' }),
+      lesson_en: v.str(String(body.lesson_en ?? ''), { max: 20000, field: 'lesson' }),
+      example_code: v.str(String(body.example_code ?? ''), { max: 20000, field: 'example' }),
+    };
+  }
+
+  r.get('/themes', async (req, res) => {
+    const { rows: themes } = await db.query('SELECT * FROM themes ORDER BY position, id');
+    const { rows: subs } = await db.query('SELECT * FROM subthemes ORDER BY position, id');
+    res.json(themes.map((t) => ({ ...t, subthemes: subs.filter((s) => s.theme_id === t.id) })));
+  });
+
   r.post('/themes', async (req, res) => {
-    const slug = v.str(req.body.slug, { min: 2, max: 50, field: 'slug' });
-    const { rows: [t] } = await db.query(
+    const t = themeInput(req.body);
+    const { rows: [created] } = await db.query(
       'INSERT INTO themes (slug, name_fr, name_en, position) VALUES ($1, $2, $3, $4) RETURNING id',
-      [slug, v.str(req.body.name_fr, { min: 2, max: 100, field: 'name' }), v.str(req.body.name_en, { min: 2, max: 100, field: 'name' }), Number(req.body.position) | 0],
+      [t.slug, t.name_fr, t.name_en, t.position],
     );
-    await audit(db, req, 'theme_created', { id: t.id, slug });
-    res.status(201).json(t);
+    await audit(db, req, 'theme_created', { id: created.id, slug: t.slug });
+    res.status(201).json(created);
+  });
+
+  r.put('/themes/:id', async (req, res) => {
+    const id = v.id(req.params.id);
+    const t = themeInput(req.body);
+    await db.query('UPDATE themes SET slug = $2, name_fr = $3, name_en = $4, position = $5 WHERE id = $1',
+      [id, t.slug, t.name_fr, t.name_en, t.position]);
+    await audit(db, req, 'theme_updated', { id });
+    res.json({ ok: true });
+  });
+
+  r.delete('/themes/:id', async (req, res) => {
+    const id = v.id(req.params.id);
+    await db.query('DELETE FROM themes WHERE id = $1', [id]);
+    await audit(db, req, 'theme_deleted', { id });
+    res.status(204).end();
   });
 
   r.post('/subthemes', async (req, res) => {
-    const { rows: [s] } = await db.query(
+    const s = subthemeInput(req.body);
+    const { rows: [created] } = await db.query(
       `INSERT INTO subthemes (theme_id, slug, name_fr, name_en, lesson_fr, lesson_en, example_code, position)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [v.id(req.body.theme_id), v.str(req.body.slug, { min: 2, max: 50, field: 'slug' }),
-        v.str(req.body.name_fr, { min: 2, max: 100, field: 'name' }), v.str(req.body.name_en, { min: 2, max: 100, field: 'name' }),
-        String(req.body.lesson_fr || ''), String(req.body.lesson_en || ''), String(req.body.example_code || ''), Number(req.body.position) | 0],
+      [s.theme_id, s.slug, s.name_fr, s.name_en, s.lesson_fr, s.lesson_en, s.example_code, s.position],
     );
-    await audit(db, req, 'subtheme_created', { id: s.id });
-    res.status(201).json(s);
+    await audit(db, req, 'subtheme_created', { id: created.id });
+    res.status(201).json(created);
+  });
+
+  r.put('/subthemes/:id', async (req, res) => {
+    const id = v.id(req.params.id);
+    const s = subthemeInput(req.body);
+    await db.query(
+      `UPDATE subthemes SET theme_id = $2, slug = $3, name_fr = $4, name_en = $5, lesson_fr = $6, lesson_en = $7,
+       example_code = $8, position = $9 WHERE id = $1`,
+      [id, s.theme_id, s.slug, s.name_fr, s.name_en, s.lesson_fr, s.lesson_en, s.example_code, s.position],
+    );
+    await audit(db, req, 'subtheme_updated', { id });
+    res.json({ ok: true });
+  });
+
+  r.delete('/subthemes/:id', async (req, res) => {
+    const id = v.id(req.params.id);
+    await db.query('DELETE FROM subthemes WHERE id = $1', [id]);
+    await audit(db, req, 'subtheme_deleted', { id });
+    res.status(204).end();
   });
 
   r.get('/stats/challenges', async (req, res) => {
