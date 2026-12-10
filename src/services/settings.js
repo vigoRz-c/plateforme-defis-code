@@ -1,4 +1,4 @@
-const TTL_MS = 5000;
+const TTL_MS = 1000;
 
 function createSettings(db) {
   let cache = null;
