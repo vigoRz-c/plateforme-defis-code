@@ -1,0 +1,37 @@
+:root {
+  --level-easy: #198754;
+  --level-medium: #fd7e14;
+  --level-hard: #dc3545;
+}
+
+.badge-level-green { background-color: var(--level-easy); color: #fff; }
+.badge-level-orange { background-color: var(--level-medium); color: #000; }
+.badge-level-red { background-color: var(--level-hard); color: #fff; }
+
+.border-level-green { border-left: 6px solid var(--level-easy) !important; }
+.border-level-orange { border-left: 6px solid var(--level-medium) !important; }
+.border-level-red { border-left: 6px solid var(--level-hard) !important; }
+
+.code-editor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  min-height: 14rem;
+  tab-size: 2;
+}
+
+pre.code {
+  background: var(--bs-tertiary-bg);
+  padding: 1rem;
+  border-radius: 0.5rem;
+  white-space: pre-wrap;
+}
+
+.timer { font-variant-numeric: tabular-nums; }
+.hero { padding: 3rem 0; }
+.stat-value { font-size: 2rem; font-weight: 700; }
+
+:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
