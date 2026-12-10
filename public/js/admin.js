@@ -15,7 +15,7 @@ const SPEC_EXAMPLES = {
 
 function table(headers, rows) {
   return raw(html`<div class="table-responsive"><table class="table table-sm table-striped align-middle">
-    <thead><tr>${headers.map((h) => raw(`<th scope="col">${esc(h)}</th>`))}</tr></thead>
+    <thead><tr>${headers.map((h) => raw(`<th scope="col">${h ? esc(h) : '<span class="visually-hidden">Actions</span>'}</th>`))}</tr></thead>
     <tbody>${rows.map((r) => raw(`<tr>${r.map((c) => `<td>${c && c.__html !== undefined ? c.__html : esc(c)}</td>`).join('')}</tr>`))}</tbody></table></div>`);
 }
 
