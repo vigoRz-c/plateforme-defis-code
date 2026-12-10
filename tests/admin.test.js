@@ -105,6 +105,14 @@ test('administration', async (t) => {
     assert.ok(m.db.users >= 2);
   });
 
+  await t.test("les mentions légales restent lisibles même quand l'appli est verrouillée", async () => {
+    await admin.put('/api/admin/lock').send({ locked: true });
+    const res = await request(app).get('/api/legal');
+    await admin.put('/api/admin/lock').send({ locked: false });
+    assert.equal(res.status, 200);
+    assert.ok('hostName' in res.body);
+  });
+
   await t.test('les métriques Prometheus sont exposées', async () => {
     const res = await request(app).get('/metrics');
     assert.equal(res.status, 200);

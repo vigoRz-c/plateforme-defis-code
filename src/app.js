@@ -41,6 +41,7 @@ function createApp({ db, runner = createRunner(config.runner), mailer = createMa
     }
   });
   app.get('/api/status', async (req, res) => res.json({ locked: await settings.isLocked() }));
+  app.get('/api/legal', (req, res) => res.json(config.legal));
   app.get('/metrics', async (req, res) => {
     const { rows: [counts] } = await db.query(
       'SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM attempts) AS attempts',

@@ -23,6 +23,14 @@ const config = {
     remoteUrl: process.env.RUNNER_URL || null,
     remoteToken: process.env.RUNNER_TOKEN || null,
   },
+  legal: {
+    publisher: process.env.LEGAL_PUBLISHER || '',
+    director: process.env.LEGAL_DIRECTOR || '',
+    contact: process.env.LEGAL_CONTACT || '',
+    hostName: process.env.LEGAL_HOST_NAME || '',
+    hostAddress: process.env.LEGAL_HOST_ADDRESS || '',
+    hostPhone: process.env.LEGAL_HOST_PHONE || '',
+  },
   rateLimit: {
     windowMs: 15 * 60 * 1000,
     max: Number(process.env.RATE_LIMIT_MAX || 300),

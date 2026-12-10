@@ -1,12 +1,23 @@
-import { mount } from './ui.js';
+import { mount, esc } from './ui.js';
+import { api } from './api.js';
 
 const PAGES = {
-  mentions: `
+  mentions: (l) => {
+    const value = (v, fallback) => (v ? esc(v) : `<span class="text-body-secondary">${fallback}</span>`);
+    const missing = 'non renseigné';
+    return `
     <h1 class="h3">Mentions légales</h1>
-    <p><strong>Éditeur :</strong> projet étudiant réalisé dans le cadre du BUT Informatique (Programmation Avancée, groupe G1).</p>
-    <p><strong>Responsable de la publication :</strong> l'équipe projet.</p>
-    <p><strong>Hébergement :</strong> à compléter selon l'hébergeur retenu (nom, adresse, téléphone).</p>
-    <p><strong>Propriété intellectuelle :</strong> les contenus pédagogiques et le code de la plateforme sont publiés sous licence MIT, sauf mention contraire.</p>`,
+    <h2 class="h5">Éditeur</h2>
+    <p>${value(l.publisher, 'Projet étudiant réalisé dans le cadre du BUT Informatique (Programmation Avancée, groupe G1)')}</p>
+    <p><strong>Responsable de la publication :</strong> ${value(l.director, "l'équipe projet")}</p>
+    <p><strong>Contact :</strong> ${value(l.contact, missing)}</p>
+    <h2 class="h5">Hébergement</h2>
+    <p><strong>Hébergeur :</strong> ${value(l.hostName, missing)}<br>
+    <strong>Adresse :</strong> ${value(l.hostAddress, missing)}<br>
+    <strong>Téléphone :</strong> ${value(l.hostPhone, missing)}</p>
+    <h2 class="h5">Propriété intellectuelle</h2>
+    <p>Les contenus pédagogiques et le code de la plateforme sont publiés sous licence MIT, sauf mention contraire.</p>`;
+  },
   cgu: `
     <h1 class="h3">Conditions générales d'utilisation</h1>
     <h2 class="h5">1. Objet</h2><p>La plateforme permet d'apprendre des notions d'informatique en relevant des défis, QCM et boss.</p>
@@ -25,6 +36,7 @@ const PAGES = {
     <h2 class="h5">Sécurité</h2><p>Communications chiffrées en HTTPS en production, mots de passe hachés, accès par rôle, limitation du nombre de requêtes et code exécuté dans un environnement isolé.</p>`,
 };
 
-export function legal(ctx, params, page) {
-  mount(PAGES[page] || PAGES.mentions);
+export async function legal(ctx, params, page) {
+  const content = PAGES[page] || PAGES.mentions;
+  mount(typeof content === 'function' ? content(await api('/legal').catch(() => ({}))) : content);
 }

@@ -1,4 +1,4 @@
-const OPEN_PATHS = ['/api/health', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/status'];
+const OPEN_PATHS = ['/api/health', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/status', '/api/legal'];
 
 function appLock(settings) {
   return async (req, res, next) => {
