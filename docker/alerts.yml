@@ -1,0 +1,23 @@
+groups:
+  - name: defis
+    rules:
+      - alert: ApplicationIndisponible
+        expr: up{job="defis-app"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Une instance de l'application ne répond plus" }
+      - alert: TauxErreurs5xxEleve
+        expr: sum(rate(defis_http_requests_total{status=~"5.."}[5m])) / sum(rate(defis_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Plus de 5 % des requêtes finissent en erreur serveur" }
+      - alert: FileDeCorrectionSaturee
+        expr: sum(defis_runner_queue{state="queued"}) > 20
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "Plus de 20 corrections en attente" }
+      - alert: MemoireElevee
+        expr: defis_process_memory_bytes{type="rss"} > 400e6
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Une instance dépasse 400 Mo de mémoire" }
