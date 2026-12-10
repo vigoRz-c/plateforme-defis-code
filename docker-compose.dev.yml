@@ -1,0 +1,14 @@
+# Développement : docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+services:
+  app:
+    command: ["sh", "-c", "node src/db/seed.js && node --watch src/server.js"]
+    environment:
+      NODE_ENV: development
+    read_only: false
+    volumes:
+      - ./src:/app/src
+      - ./public:/app/public
+  db:
+    ports:
+      - "5432:5432"
+    networks: [backend, frontend]

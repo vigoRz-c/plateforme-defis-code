@@ -1,0 +1,13 @@
+# Tests : docker compose -f docker-compose.test.yml run tests
+name: defis-test
+
+services:
+  tests:
+    image: node:22-alpine
+    working_dir: /app
+    command: ["sh", "-c", "npm ci && npm test"]
+    environment:
+      NODE_ENV: test
+    volumes:
+      - ./:/app
+      - /app/node_modules
